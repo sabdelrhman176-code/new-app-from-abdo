@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Expense Manager</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+--primary:#6c5ce7;
+--bg:#f5f6fa;
+--card:#ffffff;
+--text:#2d3436;
+--danger:#d63031;
+--success:#00b894;
+}
+body.dark{
+--bg:#1e272e;
+--card:#2f3640;
+--text:#f5f6fa;
+}
+body{
+margin:0;
+font-family:'Cairo',sans-serif;
+background:var(--bg);
+color:var(--text);
+}
+.app{
+max-width:420px;
+margin:auto;
+min-height:100vh;
+display:flex;
+flex-direction:column;
+}
+header{
+background:var(--primary);
+color:#fff;
+padding:15px;
+text-align:center;
+font-size:18px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+header button{
+background:none;
+border:none;
+color:#fff;
+font-size:18px;
+}
+.tabs{
+display:flex;
+background:#eee;
+}
+.tabs button{
+flex:1;
+padding:12px;
+border:none;
+font-weight:bold;
+background:#ddd;
+}
+.tabs button.active{
+background:var(--card);
+border-bottom:3px solid var(--primary);
+}
+section{
+flex:1;
+padding:15px;
+display:none;
+}
+section.active{display:block}
+.card{
+background:var(--card);
+padding:15px;
+border-radius:12px;
+margin-bottom:10px;
+box-shadow:0 5px 15px rgba(0,0,0,.08);
+}
+input,select,button{
+width:100%;
+padding:14px;
+margin-top:8px;
+border-radius:8px;
+border:1px solid #ccc;
+font-family:'Cairo';
+font-size:16px;
+}
+button.main{
+background:var(--primary);
+color:#fff;
+border:none;
+font-weight:bold;
+}
+.progress{
+height:10px;
+background:#ccc;
+border-radius:10px;
+overflow:hidden;
+margin-top:8px;
+}
+.progress div{
+height:100%;
+background:var(--success);
+}
+.expense{
+display:flex;
+justify-content:space-between;
+padding:10px 0;
+border-bottom:1px solid #ccc;
+}
+.expense small{color:#888}
+.delete{
+background:none;
+border:none;
+color:var(--danger);
+font-size:18px;
+}
+.insight{
+background:var(--card);
+padding:12px;
+border-radius:10px;
+margin-top:8px;
+box-shadow:0 3px 10px rgba(0,0,0,.08);
+font-size:14px;
+}
+.trend.up{color:var(--success)}
+.trend.down{color:var(--danger)}
+</style>
+</head>
+<body>
+
+<div class="app">
+<header>
+<span>💼 Smart Expenses</span>
+<button onclick="toggleTheme()">🌙</button>
+</header>
+
+<div class="tabs">
+<button class="active" onclick="openTab(0)">Dashboard</button>
+<button onclick="openTab(1)">إضافة</button>
+<button onclick="openTab(2)">تحليل</button>
+</div>
+
+<!-- DASHBOARD -->
+<section class="active">
+<div class="card">
+<select id="month"></select>
+<h3>إجمالي المصاريف</h3>
+<h2 id="total">0 جنيه</h2>
+<div class="progress"><div id="bar"></div></div>
+<small id="budgetInfo"></small>
+</div>
+<div class="card" id="topCategory"></div>
+<div class="card" id="list"></div>
+</section>
+
+<!-- ADD -->
+<section>
+<div class="card">
+<label>الميزانية الشهرية</label>
+<input type="number" id="budget">
+</div>
+<div class="card">
+<label>الفئة</label>
+<select id="cat">
+<option>🍕 طعام</option>
+<option>🚗 مواصلات</option>
+<option>🛍️ تسوق</option>
+<option>📑 فواتير</option>
+<option>🏠 سكن</option>
+</select>
+<label>المبلغ</label>
+<input type="number" id="amt">
+<button class="main" onclick="addExpense()">➕ إضافة</button>
+</div>
+</section>
+
+<!-- ANALYTICS -->
+<section>
+<div class="card">
+<h3>📊 التحليل الذكي</h3>
+<div id="insights"></div>
+</div>
+</section>
+
+</div>
+
+<script>
+let storage = JSON.parse(localStorage.getItem("data")) || {};
+let currentMonth;
+const monthSelect = document.getElementById("month");
+function initMonths(){
+let now = new Date();
+for(let i=0;i<6;i++){
+let d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+let m = d.toISOString().slice(0,7);
+monthSelect.innerHTML += `<option value="${m}">${m}</option>`;
+}
+currentMonth = monthSelect.value;
+if(!storage[currentMonth]) storage[currentMonth]=[];
+}
+monthSelect.onchange = ()=>{
+currentMonth = monthSelect.value;
+if(!storage[currentMonth]) storage[currentMonth]=[];
+update();
+};
+function openTab(i){
+document.querySelectorAll("section").forEach((s,idx)=>{
+s.classList.toggle("active",idx===i);
+});
+document.querySelectorAll(".tabs button").forEach((b,idx)=>{
+b.classList.toggle("active",idx===i);
+});
+}
+function addExpense(){
+if(!amt.value) return;
+storage[currentMonth].push({c:cat.value,a:+amt.value,d:new Date().toLocaleDateString("ar-EG")});
+amt.value="";
+save();
+update();
+}
+function removeExpense(i){
+if(confirm("مسح المصروف؟")){
+storage[currentMonth].splice(i,1);
+save();
+update();
+}
+}
+function save(){
+localStorage.setItem("data",JSON.stringify(storage));
+}
+function update(){
+let list=document.getElementById("list");
+let totalEl=document.getElementById("total");
+let bar=document.getElementById("bar");
+let info=document.getElementById("budgetInfo");
+let top=document.getElementById("topCategory");
+list.innerHTML="";
+let total=0;
+let map={};
+storage[currentMonth].forEach((e,i)=>{
+total+=e.a;
+map[e.c]=(map[e.c]||0)+e.a;
+list.innerHTML+=`
+<div class="expense">
+<div><strong>${e.c}</strong><br><small>${e.d}</small></div>
+<div>${e.a} ج<button class="delete" onclick="removeExpense(${i})">🗑️</button></div>
+</div>`;
+});
+totalEl.innerText=total+" جنيه";
+let budgetVal = document.getElementById("budget").value;
+let percent = budgetVal ? Math.min((total/budgetVal)*100,100):0;
+bar.style.width = percent+"%";
+info.innerText = budgetVal ? `الميزانية: ${budgetVal} جنيه`:"";
+let topCat = Object.keys(map).sort((a,b)=>map[b]-map[a])[0];
+top.innerText = topCat ? `🔥 أكتر فئة صرف: ${topCat}` : "";
+renderInsights(storage[currentMonth]);
+}
+function renderInsights(expenses){
+let box = document.getElementById("insights");
+if(!expenses.length){box.innerHTML = "لا يوجد بيانات كافية للتحليل";return;}
+let total=0,catMap={},dayMap={};
+expenses.forEach(e=>{total+=e.a;catMap[e.c]=(catMap[e.c]||0)+e.a;dayMap[e.d]=(dayMap[e.d]||0)+e.a;});
+let topCat = Object.keys(catMap).sort((a,b)=>catMap[b]-catMap[a])[0];
+let lowCat = Object.keys(catMap).sort((a,b)=>catMap[a]-catMap[b])[0];
+let avg = (total/expenses.length).toFixed(1);
+let topDay = Object.keys(dayMap).sort((a,b)=>dayMap[b]-dayMap[a])[0];
+let trend = expenses.length>1 ? expenses[expenses.length-1].a - expenses[0].a :0;
+box.innerHTML=`
+<div class="insight">🔥 أكتر فئة صرف: <b>${topCat}</b></div>
+<div class="insight">❄️ أقل فئة صرف: <b>${lowCat}</b></div>
+<div class="insight">💰 متوسط المصروف: <b>${avg} جنيه</b></div>
+<div class="insight">📅 أكتر يوم صرف: <b>${topDay}</b></div>
+<div class="insight trend ${trend>0?'up':'down'}">📈 اتجاه الصرف: <b>${trend>0?'بيزيد':'مستقر / بيقل'}</b></div>`;
+}
+function toggleTheme(){
+document.body.classList.toggle("dark");
+localStorage.setItem("theme",document.body.classList.contains("dark")?"dark":"light");
+}
+if(localStorage.getItem("theme")==="dark") document.body.classList.add("dark");
+initMonths();
+update();
+</script>
+
+</body>
+</html>
